@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHSEE Interactive Explorer</title>
+    <!-- Tailwind CSS for layout and design system -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Premium Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Nunito+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Warm Calm Neutrals (Sand, Taupe, Sage, Terracotta) -->
+    <!-- Application Structure Plan: This interactive portal presents a 100-item Mock Examination within a dashboard-driven single-page architecture. It contains category-based practice modules, dynamic state saving to secure user database nodes, and real-time community scoreboards. Using simple in-memory sorting of standard collection snapshots guarantees high performance and complies with no-index queries. -->
+    <!-- Visualization & Content Choices: 1. Doughnut Chart (Dashboard) -> Tracks total progress completion. 2. Radar Chart (Results) -> Maps comparative domain competencies. 3. Custom CSS/HTML Leaderboard Table -> Synthesizes class scores. Confirming NO SVG/Mermaid graphics are used. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        warmBg: '#F9F8F6',
+                        warmCard: '#FFFFFF',
+                        warmText: '#4A443E',
+                        warmMuted: '#A89F91',
+                        warmBorder: '#E5E2DC',
+                        sage: '#78866B',
+                        terracotta: '#B07D62',
+                        sand: '#D4CFC9'
+                    },
+                    fontFamily: {
+                        heading: ['Lora', 'serif'],
+                        body: ['Nunito Sans', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F9F8F6;
+            color: #4A443E;
+            font-family: 'Nunito Sans', sans-serif;
+        }
+        h1, h2, h3, h4, h5, h6, .font-heading {
+            font-family: 'Lora', serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 40vh;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .hide {
+            display: none !important;
+        }
+        .radio-custom:checked + div {
+            border-color: #A89F91;
+            background-color: #f3f1ed;
+        }
+        .radio-custom:checked + div .radio-dot {
+            background-color: #A89F91;
+            transform: scale(1);
+        }
+        .btn-hover {
+            transition: all 0.2s ease;
+        }
+        .btn-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row h-screen overflow-hidden">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Modal System (Replaces Window Alerts & Confirms) -->
+    <div id="custom-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 hide">
+        <div class="bg-white border border-warmBorder rounded-xl max-w-sm w-full p-6 shadow-xl transform transition-all duration-300">
+            <h3 class="font-heading font-bold text-lg mb-2 text-warmText" id="modal-title">Notification</h3>
+            <p class="text-sm text-warmMuted mb-6 leading-relaxed" id="modal-desc">Message details go here.</p>
+            <div class="flex justify-end gap-3" id="modal-actions">
+                <button id="modal-cancel-btn" class="px-4 py-2 border border-warmBorder rounded text-sm hover:bg-warmBg text-warmText font-semibold">Cancel</button>
+                <button id="modal-confirm-btn" class="px-4 py-2 bg-warmText text-white rounded text-sm hover:bg-black font-semibold">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar Navigation -->
+    <nav class="md:w-64 bg-warmCard border-r border-warmBorder flex flex-col justify-between shrink-0 z-10 shadow-sm md:shadow-none h-auto md:h-full">
+        <div class="p-6 flex flex-row md:flex-col justify-between items-center md:items-start w-full">
+            <div class="flex items-center gap-3 md:mb-8">
+                <div class="w-10 h-10 rounded bg-warmText text-warmBg flex items-center justify-center text-xl font-bold">⚛</div>
+                <div>
+                    <h1 class="font-heading font-bold text-lg leading-tight">SHSEE</h1>
+                    <p class="text-xs text-warmMuted tracking-wider uppercase">Mock Exam 4</p>
+                </div>
+            </div>
+            
+            <div class="flex md:flex-col gap-2 md:w-full overflow-x-auto scrollbar-hide md:overflow-visible">
+                <button onclick="navTo('dashboard')" id="nav-dashboard" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold bg-warmBg text-warmText border border-warmBorder transition-colors whitespace-nowrap">
+                    <span class="text-lg">🏠</span> Dashboard
+                </button>
+                <button onclick="navTo('quiz', 'English Language Skills')" id="nav-english" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold text-warmMuted hover:bg-warmBg hover:text-warmText transition-colors whitespace-nowrap">
+                    <span class="text-lg">📚</span> English Skills
+                </button>
+                <button onclick="navTo('quiz', 'Science Fundamentals')" id="nav-science" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold text-warmMuted hover:bg-warmBg hover:text-warmText transition-colors whitespace-nowrap">
+                    <span class="text-lg">🔬</span> Science
+                </button>
+                <button onclick="navTo('quiz', 'Mathematics Proficiency')" id="nav-math" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold text-warmMuted hover:bg-warmBg hover:text-warmText transition-colors whitespace-nowrap">
+                    <span class="text-lg">🧮</span> Mathematics
+                </button>
+                <button onclick="navTo('quiz', 'Abstract Reasoning')" id="nav-abstract" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold text-warmMuted hover:bg-warmBg hover:text-warmText transition-colors whitespace-nowrap">
+                    <span class="text-lg">🧩</span> Abstract
+                </button>
+                <button onclick="navTo('results')" id="nav-results" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold text-warmMuted hover:bg-warmBg hover:text-warmText transition-colors whitespace-nowrap mt-0 md:mt-4">
+                    <span class="text-lg">📊</span> Results
+                </button>
+            </div>
+        </div>
+        <div class="p-6 hidden md:block border-t border-warmBorder">
+            <p class="text-xs text-warmMuted leading-relaxed">Cloud-connected comprehensive practice exam for Science High School admissions.</p>
+        </div>
+    </nav>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-12 relative" id="main-content">
+        
+        <!-- DASHBOARD VIEW -->
+        <section id="view-dashboard" class="max-w-5xl mx-auto">
+            <header class="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h2 class="font-heading text-3xl md:text-4xl font-bold mb-2">Exam Overview</h2>
+                    <p class="text-warmText leading-relaxed text-sm max-w-xl">Monitor your overall exam status, save your progress to the cloud database, and prepare for the live class scoreboard.</p>
+                </div>
+                <!-- Database Sync Indicator Status -->
+                <div id="sync-status" class="bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg flex items-center gap-2 text-xs font-semibold text-amber-700">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span>Initializing database...</span>
+                </div>
+            </header>
+
+            <!-- Student Profile Widget -->
+            <div class="bg-warmCard border border-warmBorder rounded-xl p-6 shadow-sm mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h3 class="font-heading font-bold text-lg mb-1">Student Profile Setup</h3>
+                    <p class="text-xs text-warmMuted">Your name is required to post your scorecard on the live class leaderboard.</p>
+                </div>
+                <div class="flex gap-2 w-full md:w-auto">
+                    <input type="text" id="student-name" placeholder="Enter your full name" class="px-4 py-2.5 border border-warmBorder rounded-lg text-sm bg-warmBg focus:outline-none focus:ring-1 focus:ring-warmMuted flex-1 md:w-64 font-semibold text-warmText">
+                    <button onclick="saveStudentProfile()" class="px-4 py-2.5 bg-warmText text-white rounded-lg text-sm font-semibold hover:bg-black transition-all">Save Profile</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Subjects Selection Modules -->
+                <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-warmCard border border-warmBorder rounded-xl p-6 shadow-sm btn-hover cursor-pointer" onclick="navTo('quiz', 'English Language Skills')">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-3xl">📚</span>
+                            <span class="text-xs font-bold px-2 py-1 bg-warmBg rounded text-warmMuted" id="dash-prog-english">0/25</span>
+                        </div>
+                        <h3 class="font-heading font-bold text-lg mb-2">English Language Skills</h3>
+                        <p class="text-sm text-warmMuted">Grammar, vocabulary, and sentence structure analysis.</p>
+                    </div>
+                    <div class="bg-warmCard border border-warmBorder rounded-xl p-6 shadow-sm btn-hover cursor-pointer" onclick="navTo('quiz', 'Science Fundamentals')">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-3xl">🔬</span>
+                            <span class="text-xs font-bold px-2 py-1 bg-warmBg rounded text-warmMuted" id="dash-prog-science">0/25</span>
+                        </div>
+                        <h3 class="font-heading font-bold text-lg mb-2">Science Fundamentals</h3>
+                        <p class="text-sm text-warmMuted">Biology, physics, chemistry, and earth science concepts.</p>
+                    </div>
+                    <div class="bg-warmCard border border-warmBorder rounded-xl p-6 shadow-sm btn-hover cursor-pointer" onclick="navTo('quiz', 'Mathematics Proficiency')">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-3xl">🧮</span>
+                            <span class="text-xs font-bold px-2 py-1 bg-warmBg rounded text-warmMuted" id="dash-prog-math">0/25</span>
+                        </div>
+                        <h3 class="font-heading font-bold text-lg mb-2">Mathematics Proficiency</h3>
+                        <p class="text-sm text-warmMuted">Arithmetic, geometry, algebra, and problem-solving.</p>
+                    </div>
+                    <div class="bg-warmCard border border-warmBorder rounded-xl p-6 shadow-sm btn-hover cursor-pointer" onclick="navTo('quiz', 'Abstract Reasoning')">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-3xl">🧩</span>
+                            <span class="text-xs font-bold px-2 py-1 bg-warmBg rounded text-warmMuted" id="dash-prog-abstract">0/25</span>
+                        </div>
+                        <h3 class="font-heading font-bold text-lg mb-2">Abstract Reasoning</h3>
+                        <p class="text-sm text-warmMuted">Pattern recognition, logic, and spatial analysis.</p>
+                    </div>
+                </div>
+
+                <!-- Overall Progress Status -->
+                <div class="bg-warmCard border border-warmBorder rounded-xl p-6 shadow-sm flex flex-col">
+                    <h3 class="font-heading font-bold text-lg mb-4 text-center">Overall Progress</h3>
+                    <div class="flex-1 flex items-center justify-center">
+                        <div class="chart-container">
+                            <canvas id="progressChart"></canvas>
+                        </div>
+                    </div>
+                    <button onclick="triggerSubmitConfirmation()" class="mt-6 w-full py-3 bg-warmText text-warmBg rounded-lg font-bold hover:bg-black transition-colors">Submit & View Results</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- QUIZ VIEW -->
+        <section id="view-quiz" class="max-w-3xl mx-auto hide">
+            <header class="mb-6">
+                <div class="flex items-center gap-2 mb-2">
+                    <button onclick="navTo('dashboard')" class="text-warmMuted hover:text-warmText text-xs font-bold uppercase tracking-wider">Dashboard</button>
+                    <span class="text-warmMuted">/</span>
+                    <span class="font-semibold text-xs font-bold uppercase tracking-wider text-warmText" id="quiz-header-title">Subject</span>
+                </div>
+                <h2 class="font-heading text-2xl md:text-3xl font-bold mb-2" id="quiz-main-title">Subject Title</h2>
+                <p class="text-sm text-warmMuted">Practice answering under real test conditions. Your answers are automatically synced to the database cloud live.</p>
+            </header>
+
+            <div class="bg-warmCard border border-warmBorder rounded-xl shadow-sm mb-6">
+                <div class="p-4 md:p-6 border-b border-warmBorder flex justify-between items-center bg-warmBg/50 rounded-t-xl">
+                    <span class="font-bold text-sm text-warmText" id="q-counter">Question 1 of 25</span>
+                    <div class="flex gap-2">
+                        <button onclick="changeQuestion(-1)" id="btn-prev" class="px-3 py-1.5 border border-warmBorder rounded text-sm hover:bg-warmBg disabled:opacity-50 disabled:cursor-not-allowed text-warmText font-semibold bg-white transition-all">⬅️ Prev</button>
+                        <button onclick="changeQuestion(1)" id="btn-next" class="px-3 py-1.5 border border-warmBorder rounded text-sm hover:bg-warmBg disabled:opacity-50 disabled:cursor-not-allowed text-warmText font-semibold bg-white transition-all">Next ➡️</button>
+                    </div>
+                </div>
+                
+                <div class="p-6 md:p-8">
+                    <div id="q-context" class="mb-6 p-4 bg-warmBg border border-warmBorder rounded text-sm leading-relaxed hide font-serif italic text-warmText"></div>
+                    <h3 id="q-text" class="text-lg font-semibold mb-6 leading-relaxed whitespace-pre-wrap text-warmText">Question text goes here?</h3>
+                    <div id="q-options" class="flex flex-col gap-3">
+                        <!-- Dynamic choices are built here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Subject Grid Navigation -->
+            <div class="bg-warmCard border border-warmBorder rounded-xl shadow-sm p-6">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-warmMuted mb-3">Section Navigation Grid</h4>
+                <div id="q-grid" class="flex flex-wrap gap-2">
+                    <!-- Dots represent questions completed -->
+                </div>
+            </div>
+        </section>
+
+        <!-- PERFORMANCE RESULTS VIEW -->
+        <section id="view-results" class="max-w-5xl mx-auto hide">
+            <header class="mb-8 text-center">
+                <h2 class="font-heading text-3xl md:text-4xl font-bold mb-4">Performance Analytics</h2>
+                <p class="text-warmText leading-relaxed max-w-2xl mx-auto text-sm">Review your competency radar map, detailed explanations, and compare scores on the live community leaderboard.</p>
+            </header>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <!-- Score Card -->
+                <div class="bg-warmCard border border-warmBorder rounded-xl p-6 shadow-sm flex flex-col items-center justify-center">
+                    <span class="text-sm font-bold text-warmMuted uppercase tracking-wider mb-2">Total Score</span>
+                    <span class="font-heading text-6xl font-bold text-warmText mb-1" id="res-total">0</span>
+                    <span class="text-sm text-warmMuted font-bold">out of 100</span>
+                </div>
+                <!-- Competency Map -->
+                <div class="md:col-span-2 bg-warmCard border border-warmBorder rounded-xl p-6 shadow-sm">
+                    <h3 class="font-heading font-bold text-lg mb-4 text-center">Domain Competency Map</h3>
+                    <div class="chart-container">
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- View Tab Switchers (Detailed Reviews vs Live Leaderboard) -->
+            <div class="bg-warmCard border border-warmBorder rounded-xl shadow-sm overflow-hidden mb-6">
+                <div class="border-b border-warmBorder flex">
+                    <button onclick="setResultTab('review')" id="btn-tab-review" class="flex-1 py-4 text-center font-bold text-sm tracking-wide bg-warmBg text-warmText border-r border-warmBorder">
+                        🔍 Detailed Review & Keys
+                    </button>
+                    <button onclick="setResultTab('leaderboard')" id="btn-tab-leaderboard" class="flex-1 py-4 text-center font-bold text-sm tracking-wide text-warmMuted hover:bg-warmBg/50 hover:text-warmText">
+                        🏆 Live Class Scoreboard
+                    </button>
+                </div>
+
+                <!-- Tab 1: Detailed Reviews -->
+                <div id="tab-content-review" class="block">
+                    <div class="p-6 border-b border-warmBorder bg-warmBg/50 flex flex-col md:flex-row justify-between items-center gap-4">
+                        <h3 class="font-heading font-bold text-lg">Detailed Explanations</h3>
+                        <select id="review-filter" onchange="renderReview()" class="p-2 border border-warmBorder rounded bg-white text-sm focus:outline-none font-semibold text-warmText">
+                            <option value="all">All Questions</option>
+                            <option value="incorrect">Incorrect Only</option>
+                            <option value="English Language Skills">English Only</option>
+                            <option value="Science Fundamentals">Science Only</option>
+                            <option value="Mathematics Proficiency">Math Only</option>
+                            <option value="Abstract Reasoning">Abstract Only</option>
+                        </select>
+                    </div>
+                    <div id="review-list" class="divide-y divide-warmBorder max-h-[600px] overflow-y-auto">
+                        <!-- Reviewed questions rendered dynamically -->
+                    </div>
+                </div>
+
+                <!-- Tab 2: Live Leaderboard Scoreboard -->
+                <div id="tab-content-leaderboard" class="hide p-6">
+                    <div class="mb-4">
+                        <h3 class="font-heading font-bold text-lg mb-1">Live Group Scoreboard</h3>
+                        <p class="text-xs text-warmMuted">See how your score measures against other students preparing for the entrance examination.</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm divide-y divide-warmBorder">
+                            <thead class="bg-warmBg">
+                                <tr>
+                                    <th class="px-4 py-3 text-left font-bold text-warmText uppercase tracking-wider text-xs">Rank</th>
+                                    <th class="px-4 py-3 text-left font-bold text-warmText uppercase tracking-wider text-xs">Student Name</th>
+                                    <th class="px-4 py-3 text-center font-bold text-warmText uppercase tracking-wider text-xs">Score</th>
+                                    <th class="px-4 py-3 text-center font-bold text-warmText uppercase tracking-wider text-xs">Breakdown (E/S/M/A)</th>
+                                    <th class="px-4 py-3 text-right font-bold text-warmText uppercase tracking-wider text-xs">Submission Date</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leaderboard-tbody" class="divide-y divide-warmBorder">
+                                <!-- Leaderboard records parsed in memory are injected here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Firebase SDK Modular Scripts (ESM Format compliant with strict rules) -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+        // 100-Question full master data array with corresponding category assignments and explanations
+        const rawData = [
+            // PART I: ENGLISH LANGUAGE SKILLS (Q1 - Q25)
+            {c:"English Language Skills",q:"Which of the following sentences has correct subject-verb agreement?",o:["Each of the students run daily.","The pack of wolves are hunting.","Neither the teacher nor the students are going.","Bread and butter are my favorite breakfast.","Every boy and girl have a textbook."],a:2,e:"Under the rule of proximity, the plural subject nearest to the verb ('the students') dictates the plural verb 'are'."},
+            {c:"English Language Skills",q:"Which of the following is spelled CORRECTLY?",o:["Accomodate","Acommodate","Accommodate","Acomodate","Acomodatte"],a:2,e:"'Accommodate' is spelled correctly with double 'c' and double 'm'."},
+            {c:"English Language Skills",q:"What is the antonym of the word 'ancient'?",o:["Old","Modern","Antique","Historic","Primitive"],a:1,e:"'Modern' is the antonym of 'ancient' (extremely old)."},
+            {c:"English Language Skills",q:"'The group of students _____ noisy during the science laboratory session.' Choose the correct verb:",o:["were","is","are","was","being"],a:3,e:"'The group' is a collective noun functioning as a singular unit, requiring the singular past verb 'was'."},
+            {c:"English Language Skills",q:"Identify the antonym of the word 'expand':",o:["Grow","Enlarge","Stretch","Broaden","Contract"],a:4,e:"'Contract' is the opposite antonym of 'expand'."},
+            {c:"English Language Skills",q:"What connects two independent clauses together in a compound sentence?",o:["Adjective","Noun","Conjunction","Pronoun","Preposition"],a:2,e:"A coordinating conjunction (such as and, but, or) links independent clauses."},
+            {c:"English Language Skills",q:"Choose the sentence with correct capitalization:",o:["We visited manila last May.","We visited Manila last may.","We Visited Manila Last May.","We visited Manila last May.","we visited Manila last May."],a:3,e:"'We visited Manila last May.' (Capitalize proper nouns like cities and months, but not verbs/pronouns unless at the start)."},
+            {c:"English Language Skills",q:"What is the passive voice form of: 'The teacher checked the exams.'",o:["The teacher was checking the exams.","The exams checked the teacher.","The teacher checks the exams.","The exams were checked by the teacher.","The exams are checked by the teacher."],a:3,e:"'The exams were checked by the teacher' shifts the target/receiver of action to the subject position."},
+            {c:"English Language Skills",q:"'The secret surprise party was ruined when Raymond accidentally _____.'",o:["bit the bullet","burnt the midnight oil","spilled the beans","hit the nail on the head","broke a leg"],a:2,e:"To 'spill the beans' is an idiomatic expression meaning to prematurely reveal a secret."},
+            {c:"English Language Skills",q:"Choose the sentence that uses correct punctuation.",o:["Although, she was tired she finished the experiment.","Although she was tired, she, finished the experiment.","Although she was tired, she finished the experiment.","Although she was tired; she finished the experiment.","Although she was tired she finished the experiment,"],a:2,e:"Correct punctuation: an introductory dependent clause must be followed by a comma when preceding an independent clause."},
+            {c:"English Language Skills",q:"'The student had went to the classroom before the bell rang.' Which word represents the grammatical error?",o:["had","went","to","rang","No error"],a:1,e:"'Went' is incorrect here. The past participle 'gone' must be paired with the auxiliary 'had' ('had gone')."},
+            {c:"English Language Skills",q:"'She sings _____ than her older sister.'",o:["beautiful","beautifully","most beautifully","more beautifully","beauty"],a:3,e:"'More beautifully' is the correct comparative adverb form."},
+            {c:"English Language Skills",q:"'The local council decided to _____ the environmental cleanup due to heavy rain.'",o:["cancel","delay","accelerate","ignore","organize"],a:1,e:"'Delay' is the closest meaning to 'postpone' in this context."},
+            {c:"English Language Skills",q:"'Neither of the two science projects _____ ready for display yet.'",o:["were","are","is","being","have been"],a:2,e:"'Neither' takes a singular verb, making 'is' the correct choice."},
+            {c:"English Language Skills",q:"Choose the word close in meaning to the underlined: 'The math challenge was an ARDUOUS task.'",o:["simple","entertaining","brief","difficult","interesting"],a:3,e:"'Arduous' means highly challenging, strenuous, or difficult."},
+            {c:"English Language Skills",q:"Novice : Experience :: Hostage : ________",o:["Capture","Prison","Captor","Kidnap","Freedom"],a:4,e:"A novice lacks experience; a hostage lacks freedom."},
+            {c:"English Language Skills",q:"Which word in the following list is an adverb?",o:["Happiness","Beautiful","Under","Slowly","Strong"],a:3,e:"'Slowly' is an adverb of manner, typically ending in '-ly'."},
+            {c:"English Language Skills",q:"Identify the sentence that uses direct speech correctly:",o:["'I am ready,' said Sarah 'to start.'","'I am ready.' said Sarah, 'To start.'","'I am ready' said Sarah, 'to start.'","'I am ready,' said Sarah, 'to start.'","'I am ready', said Sarah 'to start'"],a:3,e:"Dialogue tag structure: 'I am ready,' said Sarah, 'to start.' with proper comma insertions."},
+            {c:"English Language Skills",q:"'The local farmers did not _____ to harvest early due to the coming typhoon.'",o:["want","wants","wanting","wanted","was wanting"],a:0,e:"The helping auxiliary 'did not' is followed by the base infinitive verb form 'want'."},
+            {c:"English Language Skills",q:"'The researcher placed the specimen _____ the clean glass slide.'",o:["in","on","at","through","during"],a:1,e:"The correct preposition is 'on' to indicate surface placement."},
+            {c:"English Language Skills",q:"Identify the error: 'The criteria (A) were updated (B) by the board (C) yesterday (D).'",o:["(A)","(B)","(C)","(D)","NO ERROR"],a:4,e:"There is no grammatical error. 'Criteria' is plural, which agrees with the plural verb 'were updated'."},
+            {c:"English Language Skills",q:"'Our school counselor is known to be very BENEVOLENT...' CLOSEST in meaning to:",o:["strict","cruel","kind","lazy","suspicious"],a:2,e:"'Benevolent' translates directly to showing kindness, goodwill, or charity."},
+            {c:"English Language Skills",q:"Function of underlined: 'The dog barked FURIOUSLY at the truck.'",o:["Adjective","Noun","Adverb","Pronoun","Preposition"],a:2,e:"'Furiously' is an adverb modifying the action verb 'barked'."},
+            {c:"English Language Skills",q:"'Clara is interested _____ pursuing a career in aerospace engineering.'",o:["at","on","for","in","with"],a:3,e:"The preposition 'interested in' is standard English idiom."},
+            {cx:"Renewable energy is transforming the global energy landscape. Among these, solar energy stands out as a critical tool for sustainable development. By harnessing sunlight directly via photovoltaic panels, communities can generate clean electricity without emitting greenhouse gases. While the initial installation cost of solar arrays remains relatively high, their low operational expenses and infinite supply of raw energy make them a highly scalable, patriotic step toward national energy independence.",c:"English Language Skills",q:"According to the passage, what makes solar energy sustainable?",o:["It relies on sunlight, an infinite source of raw energy.","It requires zero installation costs.","It is imported from overseas nations.","It works only during summer days.","It relies on finite natural fuel supplies."],a:0,e:"The text directly states that solar arrays operate without releasing toxic greenhouse gases, relying on an infinite energy source."},
+
+            // PART II: SCIENCE FUNDAMENTALS (Q26 - Q50)
+            {c:"Science Fundamentals",q:"Which cellular organelle is known as the 'powerhouse of the cell'?",o:["Mitochondria","Ribosome","Chloroplast","Nucleus","Cell Wall"],a:0,e:"Mitochondria perform aerobic respiration, generating ATP."},
+            {c:"Science Fundamentals",q:"What process allows green plants to convert solar energy into chemical energy?",o:["Respiration","Photosynthesis","Decomposition","Digestion","Transpiration"],a:1,e:"Photosynthesis allows chlorophyll to convert CO2, water, and solar energy into sugars and oxygen."},
+            {c:"Science Fundamentals",q:"Which organ system is primarily responsible for transporting oxygenated blood?",o:["Nervous","Respiratory","Circulatory","Digestive","Immune"],a:2,e:"The circulatory system pumps blood, carrying oxygen and nutrients."},
+            {c:"Science Fundamentals",q:"What is the primary role of decomposers in an ecosystem?",o:["Hunt primary consumers","Harvest solar energy directly","Break down dead organisms and recycle nutrients","Produce seeds","Filter water"],a:2,e:"Decomposers digest dead tissue and waste, recycling nutrients."},
+            {c:"Science Fundamentals",q:"In a typical food chain, what ecological role do green plants represent?",o:["Herbivores","Producers","Decomposers","Consumers","Omnivores"],a:1,e:"Green plants are producers because they construct organic food sugars using environmental resources."},
+            {c:"Science Fundamentals",q:"Which state of matter has a definite volume but no definite shape?",o:["Solid","Gas","Plasma","Liquid","Vapor"],a:3,e:"Liquids flow to take the shape of their container, but maintain a constant volume."},
+            {c:"Science Fundamentals",q:"What phase change describes a solid turning directly into a gas?",o:["Melting","Evaporation","Condensation","Freezing","Sublimation"],a:4,e:"Sublimation is the direct transition of a solid substance to a gas state (e.g., dry ice)."},
+            {c:"Science Fundamentals",q:"Which of the following represents a chemical change?",o:["Ice melting","Paper burning into ashes","Sugar dissolving","Slicing a mango","Crushing a metal can"],a:1,e:"Burning paper changes its molecular structure permanently into carbon and ash, which is a chemical change."},
+            {c:"Science Fundamentals",q:"What is the chemical symbol for the element Sodium?",o:["S","So","Na","K","Cl"],a:2,e:"Sodium is denoted by 'Na' (derived from Latin Natrium)."},
+            {c:"Science Fundamentals",q:"A solution is an example of what type of mixture?",o:["Heterogeneous","Suspension","Homogeneous","Colloid","Compound"],a:2,e:"A solution is a homogeneous mixture because its solute particles are evenly distributed."},
+            {c:"Science Fundamentals",q:"What force is responsible for pulling falling objects toward the center of the Earth?",o:["Gravity","Friction","Tension","Magnetism","Inertia"],a:0,e:"Gravity is the force of attraction acting between all physical bodies with mass."},
+            {c:"Science Fundamentals",q:"Which law states that an object at rest will remain at rest unless acted upon by an unbalanced force?",o:["Acceleration","Inertia","Interaction","Universal Gravitation","Conservation of Energy"],a:1,e:"Newton's First Law of Motion is the Law of Inertia."},
+            {c:"Science Fundamentals",q:"What type of energy is possessed by a speeding car due to its motion?",o:["Chemical","Potential","Thermal","Kinetic","Nuclear"],a:3,e:"Kinetic energy is the energy of an object in motion."},
+            {c:"Science Fundamentals",q:"In a Class 3 lever, which of the three components is located in the middle?",o:["Fulcrum","Load","Effort","Weight","Mass"],a:2,e:"In a Class 3 lever, effort is between fulcrum and load."},
+            {c:"Science Fundamentals",q:"Which simple machine consists of a grooved wheel with a rope wrapped around it?",o:["Inclined Plane","Wedge","Pulley","Screw","Wheel and Axle"],a:2,e:"A pulley is a wheel with a groove holding a line used to alter force direction."},
+            {c:"Science Fundamentals",q:"What is the hottest layer of the Earth?",o:["Crust","Mantle","Outer Core","Lithosphere","Inner Core"],a:4,e:"Earth's Solid Inner Core reaches temperatures up to 5,400°C."},
+            {c:"Science Fundamentals",q:"What causes the continuous pattern of day and night on Earth?",o:["Orbit of Moon","Tilt of axis","Orbit around Sun","Rotation on axis","Solar flares"],a:3,e:"Day and night occur because Earth rotates on its polar axis every 24 hours."},
+            {c:"Science Fundamentals",q:"Which atmospheric layer is closest to the Earth's surface?",o:["Stratosphere","Troposphere","Mesosphere","Thermosphere","Exosphere"],a:1,e:"The troposphere contains nearly 80% of planetary air mass and weather."},
+            {c:"Science Fundamentals",q:"Which planet is widely referred to as the 'Red Planet'?",o:["Venus","Mercury","Mars","Jupiter","Saturn"],a:2,e:"Mars is reddish because its surface is coated in iron oxide (rust) dust."},
+            {c:"Science Fundamentals",q:"What is the main driver of Earth's global water cycle?",o:["Geothermal heat","Wind currents","Thermal energy from the Sun","Moon gravity","Volcanoes"],a:2,e:"Thermal heat from the Sun evaporates liquid water, driving the cycle."},
+            {c:"Science Fundamentals",q:"What is the numeric value on the pH scale that represents a perfectly neutral solution?",o:["0","1","3","14","7"],a:4,e:"pH 7 indicates a neutral solution where acid and base ions are balanced."},
+            {c:"Science Fundamentals",q:"A mixture of sand and water where particles settle is a:",o:["Suspension","Solution","Colloid","Homogeneous mixture","Compound"],a:0,e:"A suspension contains large, insoluble particles that settle out."},
+            {c:"Science Fundamentals",q:"What scientist specializes in studying seismic waves and earthquakes?",o:["Meteorologist","Seismologist","Geologist","Paleontologist","Astronomer"],a:1,e:"Seismologists record and interpret earthquake movements."},
+            {c:"Science Fundamentals",q:"How does fine ash from volcanic eruptions affect climate?",o:["Traps greenhouse gases","Absorbs heat from oceans","Alters Earth rotation","Reflects solar radiation","Destroys ozone"],a:3,e:"Ash particles act as physical mirrors, deflecting sunlight and cooling the surface."},
+            {c:"Science Fundamentals",q:"Which of the following is considered a fully renewable natural resource?",o:["Coal","Natural Gas","Petroleum","Solar Energy","Uranium"],a:3,e:"Solar energy relies on constant solar radiation, an inexhaustible resource."},
+
+            // PART III: MATHEMATICS PROFICIENCY (Q51 - Q75)
+            {c:"Mathematics Proficiency",q:"If 3 pencils cost 15 pesos, how much do 12 pencils cost?",o:["30 pesos","45 pesos","60 pesos","75 pesos","90 pesos"],a:2,e:"Ratios: 15 / 3 = 5 pesos per pencil. 12 x 5 = 60 pesos."},
+            {c:"Mathematics Proficiency",q:"A dress is priced at 500 pesos. It is sold at a 20% discount. What is the sale price?",o:["350 pesos","400 pesos","450 pesos","480 pesos","490 pesos"],a:1,e:"Discount = 500 x 0.20 = 100 pesos. Sale price = 500 - 100 = 400 pesos."},
+            {c:"Mathematics Proficiency",q:"Find the average (mean) of 12, 14, 16, and 18.",o:["13","15","16","17","18"],a:1,e:"Average = (12+14+16+18)/4 = 60/4 = 15."},
+            {c:"Mathematics Proficiency",q:"A rectangular room has a length of 8m and a width of 5m. If a square rug of side 3m is placed in the center, what is the uncovered area?",o:["25 m²","30 m²","31 m²","35 m²","39 m²"],a:2,e:"Total Area = 8 x 5 = 40 m². Rug Area = 3 x 3 = 9 m². Uncovered Area = 40 - 9 = 31 m²."},
+            {c:"Mathematics Proficiency",q:"What is the sum of 1/2 and 1/4?",o:["1/6","2/6","3/4","3/8","1/8"],a:2,e:"Common denominator is 4: 2/4 + 1/4 = 3/4."},
+            {c:"Mathematics Proficiency",q:"A box contains 3 red marbles, 4 blue marbles, and 5 green marbles. If one marble is drawn at random, what is the probability that it is blue?",o:["1/4","1/3","5/12","1/2","2/3"],a:1,e:"Total marbles = 3+4+5 = 12. P(blue) = 4/12 = 1/3."},
+            {c:"Mathematics Proficiency",q:"A motorist travels at a constant speed of 80 km/hr. How far does he travel in 45 minutes?",o:["30 km","40 km","50 km","60 km","70 km"],a:3,e:"45 minutes is 0.75 hours. Distance = 80 x 0.75 = 60 km."},
+            {c:"Mathematics Proficiency",q:"Two bells ring at intervals of 12 minutes and 15 minutes respectively. If they both ring at 9:00 AM, at what time will they ring together next?",o:["9:30 AM","9:45 AM","10:00 AM","10:15 AM","10:30 AM"],a:2,e:"LCM of 12 and 15 is 60 minutes. 9:00 AM + 60 minutes = 10:00 AM."},
+            {c:"Mathematics Proficiency",q:"If you invest 1,000 pesos at a simple interest rate of 5% per year, how much interest will you earn in 2 years?",o:["50 pesos","100 pesos","150 pesos","200 pesos","250 pesos"],a:1,e:"Interest = Principal x Rate x Time = 1000 x 0.05 x 2 = 100 pesos."},
+            {c:"Mathematics Proficiency",q:"Which of the following numbers is divisible by both 3 and 5?",o:["12","25","33","45","50"],a:3,e:"45 is divisible by 3 (15) and 5 (9)."},
+            {c:"Mathematics Proficiency",q:"Simplify: (8 x 5) ÷ (4 + 6)",o:["2","4","8","10","40"],a:1,e:"PEMDAS: (40) ÷ (10) = 4."},
+            {c:"Mathematics Proficiency",q:"Find the value of x: 2x + 5 = 15",o:["3","10","5","20","30"],a:2,e:"2x = 10 -> x = 5."},
+            {c:"Mathematics Proficiency",q:"What is 3/5 written as a percentage?",o:["20%","30%","40%","60%","50%"],a:3,e:"3/5 = 0.60 -> 60%."},
+            {c:"Mathematics Proficiency",q:"Solve for n: 6n - 3 = 15",o:["2","3","4","5","6"],a:1,e:"6n = 18 -> n = 3."},
+            {c:"Mathematics Proficiency",q:"Evaluate: √(3² + 4²)",o:["5","7","10","12","25"],a:0,e:"√(9 + 16) = √25 = 5."},
+            {c:"Mathematics Proficiency",q:"Evaluate: 7 x 8 - 4²",o:["24","40","32","48","56"],a:1,e:"56 - 16 = 40."},
+            {c:"Mathematics Proficiency",q:"Which of the following numbers is a prime number?",o:["9","15","11","21","27"],a:2,e:"11 is prime; only divisors are 1 and 11."},
+            {c:"Mathematics Proficiency",q:"What is 3/4 written as a decimal value?",o:["0.25","0.50","1.25","0.75","1.75"],a:3,e:"3 ÷ 4 = 0.75."},
+            {c:"Mathematics Proficiency",q:"Solve: 45 ÷ 5 + 3 x 2",o:["11","24","30","45","15"],a:4,e:"9 + 6 = 15."},
+            {c:"Mathematics Proficiency",q:"What is the sum of the interior angles of any triangle?",o:["180 degrees","90 degrees","270 degrees","360 degrees","540 degrees"],a:0,e:"Sum of interior angles of a triangle is exactly 180 degrees."},
+            {c:"Mathematics Proficiency",q:"What is the perimeter of a perfect square whose side length is 6 cm?",o:["12 cm","18 cm","24 cm","30 cm","36 cm"],a:2,e:"4 x 6 cm = 24 cm."},
+            {c:"Mathematics Proficiency",q:"Evaluate: 6² - 3³",o:["3","9","6","12","27"],a:1,e:"36 - 27 = 9."},
+            {c:"Mathematics Proficiency",q:"Find the median of the following set: 2, 7, 4, 9, 6.",o:["6","4","5","7","9"],a:0,e:"Sorted: 2, 4, 6, 7, 9. Middle is 6."},
+            {c:"Mathematics Proficiency",q:"Find the sum: 0.8 + 0.3",o:["0.5","0.9","1.1","1.0","1.5"],a:2,e:"0.8 + 0.3 = 1.1."},
+            {c:"Mathematics Proficiency",q:"Which of the following triangles has no equal sides?",o:["Equilateral","Isosceles","Right","Scalene","Acute"],a:3,e:"A scalene triangle has three unequal sides and angles."},
+
+            // PART IV: ABSTRACT REASONING (Q76 - Q100)
+            {c:"Abstract Reasoning",q:"Which matrix option should come next in the sequence? [▲ ▲ ○] -> [▲ ○ ▲] -> [○ ▲ ▲] -> [?]",o:["[○ ▲ ○]","[□ □ ■]","[■ □ □]","[▲ ▲ ○]","[■ ■ ■]"],a:3,e:"The circle (○) moves one space left. From far-left, it wraps to far-right [▲ ▲ ○]."},
+            {c:"Abstract Reasoning",q:"[■ ▲] -> [□ ▲] -> [□ ▲] (black triangle) -> [?]",o:["[■ ▲] (black tri)","[□ ▲] (black tri)","[■ ▲] (white tri)","[□ ▲] (white tri)","[■ ▲] (black sq, black tri)"],a:2,e:"Shapes flip shading alternately. Square flips, then triangle flips. Next, square flips back to black, triangle stays white."},
+            {c:"Abstract Reasoning",q:"Find missing: [○] -> [○ ○] -> [○ ○ ○] -> [?]",o:["Four squares","Four circles row","Solid triangle","Two lines","Three dots"],a:1,e:"Additive progression: one circle added to row each frame."},
+            {c:"Abstract Reasoning",q:"[◤] is to [◥] as [◄] is to [?]",o:["[►]","[◤]","[▲]","[▼]","[◆]"],a:0,e:"Horizontal flip analogy. Left pointing becomes right pointing."},
+            {c:"Abstract Reasoning",q:"Choose the odd one out:",o:["Square, 1/4 shaded","Circle, 1/4 shaded","Diamond, 1/4 shaded","Pie, 1/4 shaded","Rectangle, 3/4 shaded"],a:4,e:"Option E has 3/4 shaded; others have 1/4."},
+            {c:"Abstract Reasoning",q:"[■ ○ ★] -> [★ ■ ○] -> [○ ★ ■] -> [?]",o:["[★ ■ ○]","[■ ○ ★]","[○ ★ ■]","[■ ★ ○]","[★ ○ ■]"],a:1,e:"Continuous left shift loop. Frame 4 loops back to Frame 1."},
+            {c:"Abstract Reasoning",q:"[▰ ▱ ▱] -> [▱ ▰ ▱] -> [▱ ▱ ▰] -> [?]",o:["[▱ ▰ ▱]","[▱ ▰ ▰]","[▰ ▱ ▱]","[▱ ▱ ▱]","[▰ ▰ ▰]"],a:2,e:"Solid block shifts right, then loops back to left."},
+            {c:"Abstract Reasoning",q:"1 line -> 2 lines -> 3 lines -> [?]",o:["Solid circle","White space","Parallel arrows","Three lines","Four connected lines"],a:4,e:"Progressive addition of connected line segments."},
+            {c:"Abstract Reasoning",q:"[■ □] is to [□ ■] as [▲ ▲] is to [?]",o:["[▼ ▼]","[▼ ▲]","[◄ ►]","[▲ ▲]","[○ ○]"],a:3,e:"Swapping identical shapes leaves configuration unchanged."},
+            {c:"Abstract Reasoning",q:"Find the odd one out:",o:["Hexagon with star","Circle with circle","Triangle with triangle","Square with square","Pentagon with pentagon"],a:0,e:"Pattern nests identical shapes. Hexagon with star breaks rule."},
+            {c:"Abstract Reasoning",q:"Arrow RIGHT -> DOWN -> LEFT -> [?]",o:["RIGHT","Diagonal","UP","Blank","Spinning"],a:2,e:"90 degrees clockwise rotation. Next is UP."},
+            {c:"Abstract Reasoning",q:"[█] is to [░] as [▲] is to [?]",o:["[▲]","[△]","[◼]","[○]","[⬟]"],a:1,e:"Solid shape to unshaded outline version."},
+            {c:"Abstract Reasoning",q:"4 sides -> 5 sides -> 6 sides -> [?]",o:["Circle","Line","Triangle","Rectangle","7 sides (heptagon)"],a:4,e:"Number of polygon sides increases by 1."},
+            {c:"Abstract Reasoning",q:"Top L:[■] Top R:[□] Btm L:[▲] Btm R:[?]",o:["[△]","[▲]","[□]","[○]","[◼]"],a:0,e:"Solid shape on left -> outline on right."},
+            {c:"Abstract Reasoning",q:"[● ○ ○ ○] -> [○ ● ○ ○] -> [○ ○ ● ○] -> [?]",o:["[○ ● ○ ○]","[● ○ ○ ○]","[● ● ● ●]","[○ ○ ○ ●]","[○ ○ ○ ○]"],a:3,e:"Black dot moves one step right."},
+            {c:"Abstract Reasoning",q:"[▰ ▱ ▱ ▱] -> [▱ ▰ ▱ ▱] -> [▱ ▱ ▰ ▱] -> [?]",o:["[▰ ▱ ▱ ▱]","[▱ ▱ ▱ ▰]","[▱ ▰ ▱ ▱]","[▰ ▰ ▰ ▰]","[▱ ▱ ▰ ▱]"],a:1,e:"Solid block shifts one position right."},
+            {c:"Abstract Reasoning",q:"[★ ★ ○] is to [○ ★ ★] as [■ ■ □] is to [?]",o:["[■ □ ■]","[■ ■ ■]","[□ □ □]","[□ ■ ■]","[■ ■ □]"],a:3,e:"Cyclic shift right to left."},
+            {c:"Abstract Reasoning",q:"Choose the odd one out:",o:["Tri, 3 dots","Sq, 4 dots","Pent, 5 dots","Hex, 6 dots","Heptagon, 5 dots"],a:4,e:"Dots match sides. Heptagon should have 7, not 5."},
+            {c:"Abstract Reasoning",q:"[⬆] is to [⬇] as [➡] is to [?]",o:["[⬆]","[⬇]","[⬅]","[➡]","[↗]"],a:2,e:"180 degree vertical/horizontal flip."},
+            {c:"Abstract Reasoning",q:"Circle, 1 sq -> Tri, 2 sq -> Sq, 3 sq -> [?]",o:["Pentagon, 4 sq","Circle, 4 sq","Sq, 4 sq outside","Hexagon, 3 sq","Tri, 4 sq"],a:0,e:"Polygon sides and interior squares increase simultaneously."},
+            {c:"Abstract Reasoning",q:"[░ █] -> [█ ░] -> [░ █] -> [?]",o:["[░ ░]","[█ █]","[░ █]","[█ ░]","[█ █ ░]"],a:3,e:"Alternating positions in each frame."},
+            {c:"Abstract Reasoning",q:"[● ○ ●] is to [○ ● ○] as [■ □ ■] is to [?]",o:["[■ □ ■]","[□ ■ □]","[■ ■ ■]","[□ □ □]","[□ ■ ■]"],a:1,e:"Shading inversion: black to white, white to black."},
+            {c:"Abstract Reasoning",q:"Find odd one out:",o:["Sq, 2 rects","Circle, 2 halves","Hexagon, 2 halves","Rect, 2 tris","Irregular trapezoid, 2 unequal"],a:4,e:"Others split into identical symmetrical halves."},
+            {c:"Abstract Reasoning",q:"1 vert line -> 2 lines -> 3 lines -> [?]",o:["4 horiz lines","3 intersect","4 vert lines","Sq box","5 intersect"],a:2,e:"Additive progression of parallel vertical lines."},
+            {c:"Abstract Reasoning",q:"Top L:[⬢] Top R:[⬡] Btm L:[◆] Btm R:[?]",o:["[◇]","[◆]","[⬡]","[■]","[△]"],a:0,e:"Solid shape left -> outline shape right."}
+        ];
+
+        // Setup shared states
+        let state = {
+            currentCategory: null,
+            answers: {},
+            scores: { "English Language Skills":0, "Science Fundamentals":0, "Mathematics Proficiency":0, "Abstract Reasoning":0 },
+            studentName: localStorage.getItem('shsee_student_name') || ''
+        };
+
+        const categoryQuestions = {};
+        const catList = ["English Language Skills", "Science Fundamentals", "Mathematics Proficiency", "Abstract Reasoning"];
+        
+        // Parse category lists
+        rawData.forEach((q, idx) => {
+            q.globalIndex = idx;
+            if(!categoryQuestions[q.c]) categoryQuestions[q.c] = [];
+            q.localIndex = categoryQuestions[q.c].length;
+            categoryQuestions[q.c].push(q);
+        });
+
+        // Initialize Firebase variables
+        let db = null;
+        let auth = null;
+        let user = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'shsee-interactive-explorer';
+
+        // Custom Toast Notifications
+        window.showNotification = function(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-sage' : (type === 'error' ? 'bg-terracotta' : 'bg-slate-600');
+            toast.className = `${bgClass} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 text-sm font-semibold transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `
+                <span>${type === 'success' ? '✓' : '⚠'}</span>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 50);
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        };
+
+        // Custom Confirm Modals
+        window.showConfirm = function(title, desc, onConfirm) {
+            const modal = document.getElementById('custom-modal');
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-desc').innerText = desc;
+            modal.classList.remove('hide');
+
+            const cancelBtn = document.getElementById('modal-cancel-btn');
+            const confirmBtn = document.getElementById('modal-confirm-btn');
+
+            const cleanUp = () => {
+                modal.classList.add('hide');
+                cancelBtn.onclick = null;
+                confirmBtn.onclick = null;
+            };
+
+            cancelBtn.onclick = cleanUp;
+            confirmBtn.onclick = () => {
+                onConfirm();
+                cleanUp();
+            };
+        };
+
+        // Initialize Firebase Services (Strict Setup - Auth FIRST)
+        const initFirebase = async () => {
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    document.getElementById('sync-status').className = "bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-lg flex items-center gap-2 text-xs font-semibold text-rose-700";
+                    document.getElementById('sync-status').innerHTML = `<span>⚠</span><span>No database configuration available</span>`;
+                    return;
+                }
+
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Authenticate FIRST (Rule 3)
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (currentUser) => {
+                    user = currentUser;
+                    if (user) {
+                        document.getElementById('sync-status').className = "bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-2 text-xs font-semibold text-emerald-700";
+                        document.getElementById('sync-status').innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span><span>Connected to cloud</span>`;
+                        
+                        // Load cached progress
+                        loadUserProgress();
+                        // Real-time leaderboard updates
+                        subscribeLeaderboard();
+                    }
+                });
+
+            } catch (err) {
+                console.error("Firebase Initialization Error:", err);
+                document.getElementById('sync-status').className = "bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-lg flex items-center gap-2 text-xs font-semibold text-rose-700";
+                document.getElementById('sync-status').innerHTML = `<span>⚠</span><span>Cloud sync unavailable</span>`;
+            }
+        };
+
+        // Load Cached User Progress from private Firestore node
+        const loadUserProgress = async () => {
+            if (!user || !db) return;
+            try {
+                const progressDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'progress', 'currentSession');
+                const docSnap = await getDoc(progressDocRef);
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    if (data && data.answers) {
+                        state.answers = data.answers;
+                        updateProgress();
+                        if (state.currentCategory) {
+                            renderQuestion(curQIdx);
+                        }
+                        showNotification("Resumed your saved exam progress from cloud!", "success");
+                    }
+                }
+            } catch (err) {
+                console.error("Progress restoration error:", err);
+            }
+        };
+
+        // Real-time Database Scoreboard Listener (Complies with Rule 2 - No Complex Queries)
+        const subscribeLeaderboard = () => {
+            if (!user || !db) return;
+            const leaderboardCol = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+            onSnapshot(leaderboardCol, (snapshot) => {
+                const list = [];
+                snapshot.forEach(doc => {
+                    list.push({ id: doc.id, ...doc.data() });
+                });
+                // Sort in memory directly to prevent complex index requirement errors
+                list.sort((a, b) => b.score - a.score);
+                renderLeaderboardUI(list);
+            }, (error) => {
+                console.error("Leaderboard subscription error:", error);
+            });
+        };
+
+        // Render real-time class scoreboard layout
+        const renderLeaderboardUI = (list) => {
+            const tbody = document.getElementById('leaderboard-tbody');
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-warmMuted italic">No scores submitted yet. Be the first to join the leaderboard!</td></tr>`;
+                return;
+            }
+
+            const html = list.map((record, index) => {
+                const isCurrentUser = record.id === user?.uid;
+                const submittedDate = record.submittedAt ? new Date(record.submittedAt).toLocaleDateString(undefined, {month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit'}) : 'N/A';
+                const bd = record.breakdown || { "English Language Skills": 0, "Science Fundamentals": 0, "Mathematics Proficiency": 0, "Abstract Reasoning": 0 };
+                
+                return `
+                    <tr class="${isCurrentUser ? 'bg-indigo-50/40 font-bold border-l-4 border-indigo-500' : 'hover:bg-warmBg/40'}">
+                        <td class="px-4 py-3 text-warmText font-mono">${index + 1}</td>
+                        <td class="px-4 py-3 text-warmText flex items-center gap-2">
+                            <span>${record.name || 'Anonymous Student'}</span>
+                            ${isCurrentUser ? '<span class="text-[9px] bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">You</span>' : ''}
+                        </td>
+                        <td class="px-4 py-3 text-center text-warmText font-mono font-bold">${record.score} / 100</td>
+                        <td class="px-4 py-3 text-center text-xs text-warmMuted font-mono">
+                            E: ${bd["English Language Skills"]} | S: ${bd["Science Fundamentals"]} | M: ${bd["Mathematics Proficiency"]} | A: ${bd["Abstract Reasoning"]}
+                        </td>
+                        <td class="px-4 py-3 text-right text-xs text-warmMuted">${submittedDate}</td>
+                    </tr>
+                `;
+            }).join('');
+            tbody.innerHTML = html;
+        };
+
+        // Save progress locally and to cloud
+        window.saveProgressToCloud = async () => {
+            if (!user || !db) return;
+            try {
+                const progressDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'progress', 'currentSession');
+                await setDoc(progressDocRef, {
+                    answers: state.answers,
+                    lastUpdated: new Date().toISOString()
+                }, { merge: true });
+            } catch (err) {
+                console.error("Cloud saving sync error:", err);
+            }
+        };
+
+        // Save Profile Setup Handler
+        window.saveStudentProfile = async () => {
+            const inputName = document.getElementById('student-name').value.trim();
+            if (!inputName) {
+                showNotification("Please enter a valid student name first.", "error");
+                return;
+            }
+            state.studentName = inputName;
+            localStorage.setItem('shsee_student_name', inputName);
+            showNotification(`Student identity saved as: ${inputName}`, "success");
+        };
+
+        // Setup active charts
+        let progressChart, radarChart;
+        function initCharts() {
+            const ctxProg = document.getElementById('progressChart').getContext('2d');
+            progressChart = new Chart(ctxProg, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Answered', 'Unanswered'],
+                    datasets: [{
+                        data: [0, 100],
+                        backgroundColor: ['#78866B', '#E5E2DC'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '75%',
+                    plugins: { legend: { position: 'bottom', labels: {font:{family:'Nunito Sans'}} } }
+                }
+            });
+
+            const ctxRadar = document.getElementById('radarChart').getContext('2d');
+            radarChart = new Chart(ctxRadar, {
+                type: 'radar',
+                data: {
+                    labels: ['English', 'Science', 'Math', 'Abstract'],
+                    datasets: [{
+                        label: 'Score %',
+                        data: [0, 0, 0, 0],
+                        backgroundColor: 'rgba(120, 134, 107, 0.2)',
+                        borderColor: '#78866B',
+                        pointBackgroundColor: '#78866B',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: '#E5E2DC' },
+                            grid: { color: '#E5E2DC' },
+                            pointLabels: { font: {family:'Nunito Sans', size:12, weight:'bold'}, color:'#4A443E' },
+                            ticks: { display: false, min:0, max:100 }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // Update current completion progress
+        function updateProgress() {
+            const answeredCount = Object.keys(state.answers).length;
+            progressChart.data.datasets[0].data = [answeredCount, 100 - answeredCount];
+            progressChart.update();
+
+            catList.forEach(cat => {
+                const count = categoryQuestions[cat].filter(q => state.answers[q.globalIndex] !== undefined).length;
+                let idMap = {'English Language Skills':'english','Science Fundamentals':'science','Mathematics Proficiency':'math','Abstract Reasoning':'abstract'};
+                document.getElementById(`dash-prog-${idMap[cat]}`).innerText = `${count}/25`;
+            });
+        }
+
+        // Navigation Controller
+        window.navTo = function(view, category = null) {
+            document.querySelectorAll('main section').forEach(el => el.classList.add('hide'));
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-warmBg', 'text-warmText', 'border-warmBorder');
+                btn.classList.add('text-warmMuted', 'border-transparent');
+            });
+
+            if(view === 'dashboard') {
+                document.getElementById('view-dashboard').classList.remove('hide');
+                const btn = document.getElementById('nav-dashboard');
+                btn.classList.add('bg-warmBg', 'text-warmText', 'border-warmBorder');
+                btn.classList.remove('text-warmMuted', 'border-transparent');
+                updateProgress();
+            } else if (view === 'quiz') {
+                document.getElementById('view-quiz').classList.remove('hide');
+                let idMap = {'English Language Skills':'english','Science Fundamentals':'science','Mathematics Proficiency':'math','Abstract Reasoning':'abstract'};
+                const btn = document.getElementById(`nav-${idMap[category]}`);
+                btn.classList.add('bg-warmBg', 'text-warmText', 'border-warmBorder');
+                btn.classList.remove('text-warmMuted', 'border-transparent');
+                
+                state.currentCategory = category;
+                document.getElementById('quiz-header-title').innerText = category;
+                document.getElementById('quiz-main-title').innerText = category;
+                
+                // Show first unanswered question
+                const qList = categoryQuestions[category];
+                let firstUnanswered = qList.findIndex(q => state.answers[q.globalIndex] === undefined);
+                renderQuestion(firstUnanswered !== -1 ? firstUnanswered : 0);
+            } else if (view === 'results') {
+                document.getElementById('view-results').classList.remove('hide');
+                const btn = document.getElementById('nav-results');
+                btn.classList.add('bg-warmBg', 'text-warmText', 'border-warmBorder');
+                btn.classList.remove('text-warmMuted', 'border-transparent');
+                calculateScores();
+                setResultTab('review');
+            }
+        };
+
+        // Render Active Question Item
+        let curQIdx = 0;
+        window.renderQuestion = function(localIndex) {
+            const qList = categoryQuestions[state.currentCategory];
+            if(localIndex < 0 || localIndex >= qList.length) return;
+            curQIdx = localIndex;
+            const q = qList[curQIdx];
+
+            document.getElementById('q-counter').innerText = `Question ${curQIdx + 1} of 25`;
+            
+            const ctxEl = document.getElementById('q-context');
+            if(q.cx) {
+                ctxEl.innerText = q.cx;
+                ctxEl.classList.remove('hide');
+            } else {
+                ctxEl.classList.add('hide');
+            }
+
+            document.getElementById('q-text').innerText = q.q;
+
+            const optsHtml = q.o.map((opt, i) => {
+                const isSelected = state.answers[q.globalIndex] === i;
+                const char = String.fromCharCode(65+i);
+                return `
+                    <label class="relative cursor-pointer group">
+                        <input type="radio" name="opt" class="sr-only radio-custom" value="${i}" ${isSelected ? 'checked' : ''} onchange="setAnswer(${q.globalIndex}, ${i})">
+                        <div class="flex items-center p-4 border border-warmBorder rounded-lg hover:bg-warmBg transition-colors group-hover:border-warmMuted">
+                            <div class="w-5 h-5 rounded-full border border-warmMuted flex items-center justify-center mr-4 shrink-0 bg-white">
+                                <div class="w-2.5 h-2.5 rounded-full radio-dot scale-0 transition-transform"></div>
+                            </div>
+                            <span class="font-bold mr-3">${char}.</span>
+                            <span class="text-sm leading-relaxed">${opt}</span>
+                        </div>
+                    </label>
+                `;
+            }).join('');
+            document.getElementById('q-options').innerHTML = optsHtml;
+
+            document.getElementById('btn-prev').disabled = curQIdx === 0;
+            document.getElementById('btn-next').disabled = curQIdx === qList.length - 1;
+
+            renderGrid();
+        };
+
+        // Section Grid Indicators Map
+        function renderGrid() {
+            const qList = categoryQuestions[state.currentCategory];
+            const gridHtml = qList.map((q, i) => {
+                const isAns = state.answers[q.globalIndex] !== undefined;
+                const isCur = i === curQIdx;
+                let cls = 'w-8 h-8 rounded flex items-center justify-center text-xs font-bold transition-colors cursor-pointer ';
+                if(isCur) cls += 'bg-warmText text-white ring-2 ring-warmBorder ring-offset-2';
+                else if(isAns) cls += 'bg-sand text-warmText hover:bg-warmMuted hover:text-white';
+                else cls += 'bg-warmBg border border-warmBorder text-warmMuted hover:bg-warmBorder';
+                return `<button onclick="renderQuestion(${i})" class="${cls}">${i+1}</button>`;
+            }).join('');
+            document.getElementById('q-grid').innerHTML = gridHtml;
+        }
+
+        // Choice selection actions
+        window.setAnswer = function(globalId, optIdx) {
+            state.answers[globalId] = optIdx;
+            renderGrid();
+            
+            // Sync current state to cloud
+            saveProgressToCloud();
+
+            // Auto advance forward
+            if(curQIdx < 24) {
+                setTimeout(() => changeQuestion(1), 350);
+            }
+        };
+
+        window.changeQuestion = function(dir) {
+            renderQuestion(curQIdx + dir);
+        };
+
+        // Submit Score Trigger System (Modals replacing Alerts)
+        window.triggerSubmitConfirmation = function() {
+            const answeredCount = Object.keys(state.answers).length;
+            if (answeredCount < 100) {
+                showConfirm(
+                    "Incomplete Session", 
+                    `You have completed only ${answeredCount} of 100 questions. Are you sure you want to submit the exam with blank choices?`, 
+                    () => { submitExamToDatabase(); }
+                );
+            } else {
+                showConfirm(
+                    "Submit Exam Session", 
+                    "Are you ready to submit your answers? This will evaluate your scores and update your position on the class leaderboard.", 
+                    () => { submitExamToDatabase(); }
+                );
+            }
+        };
+
+        // Write scores to public leaderboard collection
+        const submitExamToDatabase = async () => {
+            const totalScore = calculateScores();
+            navTo('results');
+
+            if (!user || !db) return;
+            try {
+                const studentProfileName = state.studentName || "Anonymous Student";
+                const leaderboardDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'leaderboard', user.uid);
+                
+                await setDoc(leaderboardDocRef, {
+                    name: studentProfileName,
+                    score: totalScore,
+                    breakdown: state.scores,
+                    submittedAt: new Date().toISOString()
+                }, { merge: true });
+
+                showNotification("Score successfully uploaded to the Live Scoreboard!", "success");
+            } catch (err) {
+                console.error("Score submission error:", err);
+                showNotification("Score saved locally but failed to reach the database scoreboard.", "error");
+            }
+        };
+
+        // Calculate scores breakdown
+        function calculateScores() {
+            let total = 0;
+            catList.forEach(cat => state.scores[cat] = 0);
+
+            rawData.forEach(q => {
+                if(state.answers[q.globalIndex] === q.a) {
+                    state.scores[q.c]++;
+                    total++;
+                }
+            });
+
+            document.getElementById('res-total').innerText = total;
+
+            radarChart.data.datasets[0].data = [
+                (state.scores["English Language Skills"]/25)*100,
+                (state.scores["Science Fundamentals"]/25)*100,
+                (state.scores["Mathematics Proficiency"]/25)*100,
+                (state.scores["Abstract Reasoning"]/25)*100
+            ];
+            radarChart.update();
+
+            return total;
+        }
+
+        // Render explanation and review list
+        window.renderReview = function() {
+            const filter = document.getElementById('review-filter').value;
+            const revList = document.getElementById('review-list');
+            
+            let html = '';
+            rawData.forEach(q => {
+                const uAns = state.answers[q.globalIndex];
+                const isCorr = uAns === q.a;
+                
+                if(filter === 'incorrect' && isCorr) return;
+                if(filter !== 'all' && filter !== 'incorrect' && q.c !== filter) return;
+
+                const statusColor = isCorr ? 'text-sage' : (uAns === undefined ? 'text-warmMuted' : 'text-terracotta');
+                const statusIcon = isCorr ? '✅' : (uAns === undefined ? '➖' : '❌');
+
+                let opts = q.o.map((o,i) => {
+                    let cls = "text-sm mb-1 ";
+                    if(i === q.a) cls += "font-bold text-sage";
+                    else if(i === uAns && !isCorr) cls += "line-through text-terracotta font-semibold";
+                    else cls += "text-warmMuted";
+                    return `<div class="${cls}">${String.fromCharCode(65+i)}. ${o}</div>`;
+                }).join('');
+
+                html += `
+                    <div class="p-6">
+                        <div class="flex items-start gap-3 mb-3">
+                            <span class="${statusColor} mt-0.5 text-sm">${statusIcon}</span>
+                            <div>
+                                <span class="text-xs font-bold text-warmMuted uppercase tracking-wider block mb-1">${q.c} &bull; Q${q.localIndex+1}</span>
+                                <p class="font-semibold leading-relaxed">${q.q}</p>
+                            </div>
+                        </div>
+                        <div class="pl-7 mb-4">
+                            ${opts}
+                        </div>
+                        <div class="pl-7">
+                            <div class="bg-warmBg p-3 rounded text-sm text-warmText border-l-2 border-warmMuted">
+                                <span class="font-bold text-xs uppercase tracking-wider block mb-1">Explanation</span>
+                                ${q.e}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            revList.innerHTML = html;
+        };
+
+        // Result view tab controller
+        window.setResultTab = function(tab) {
+            const btnReview = document.getElementById('btn-tab-review');
+            const btnLeader = document.getElementById('btn-tab-leaderboard');
+            const divReview = document.getElementById('tab-content-review');
+            const divLeader = document.getElementById('tab-content-leaderboard');
+
+            if (tab === 'review') {
+                btnReview.className = "flex-1 py-4 text-center font-bold text-sm tracking-wide bg-warmBg text-warmText border-r border-warmBorder";
+                btnLeader.className = "flex-1 py-4 text-center font-bold text-sm tracking-wide text-warmMuted hover:bg-warmBg/50 hover:text-warmText";
+                divReview.classList.remove('hide');
+                divLeader.classList.add('hide');
+                renderReview();
+            } else {
+                btnLeader.className = "flex-1 py-4 text-center font-bold text-sm tracking-wide bg-warmBg text-warmText border-l border-warmBorder";
+                btnReview.className = "flex-1 py-4 text-center font-bold text-sm tracking-wide text-warmMuted hover:bg-warmBg/50 hover:text-warmText";
+                divLeader.classList.remove('hide');
+                divReview.classList.add('hide');
+            }
+        };
+
+        // Kickstart Application
+        window.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            // Restore Student profile Name from LocalStorage
+            document.getElementById('student-name').value = state.studentName;
+            
+            navTo('dashboard');
+            initFirebase();
+        });
+    </script>
+</body>
+</html>
